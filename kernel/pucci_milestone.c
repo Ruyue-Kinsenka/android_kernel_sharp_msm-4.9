@@ -21,9 +21,19 @@
 #define BAND_H		40
 
 static void __iomem *ms_fb;
+static bool pucci_milestone_enabled;
+
+static int __init pucci_milestone_setup(char *str)
+{
+	pucci_milestone_enabled = true;
+	return 1;
+}
+__setup("pucci_milestone=1", pucci_milestone_setup);
 
 static void ms_setup(void)
 {
+	if (!pucci_milestone_enabled)
+		return;
 	if (!ms_fb)
 		ms_fb = (void __iomem *)phys_to_virt(FB_PHYS);
 }
