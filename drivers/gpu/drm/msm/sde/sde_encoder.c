@@ -4039,7 +4039,8 @@ static int _sde_encoder_wakeup_time(struct drm_encoder *drm_enc,
 
 	cur_line = sde_enc->cur_master->ops.get_line_count(sde_enc->cur_master);
 
-	vtotal = mode->vtotal;
+	vtotal = sde_enc->rsc_config.vtotal ?
+		sde_enc->rsc_config.vtotal : mode->vtotal;
 	if (cur_line >= vtotal)
 		time_to_vsync = line_time * vtotal;
 	else

@@ -18,6 +18,9 @@
 	dsi_shdisp_rosetta_dual_qe_cmd: sharp,shdisp_rosetta_dual_qe_cmd {
 		qcom,mdss-dsi-panel-name = "sharp 1080p cmd mode dsi panel dual";
 		qcom,mdss-dsi-panel-type = "dsi_cmd_mode";
+		qcom,mdss-dsi-pan-enable-dynamic-fps;
+		qcom,mdss-dsi-pan-fps-update = "dfps_immediate_porch_mode_vfp";
+		qcom,dsi-supported-dfps-list = <120 60>;
 		qcom,mdss-dsi-virtual-channel-id = <0>;
 		qcom,mdss-dsi-stream = <0>;
 		qcom,mdss-mdp-transfer-time-us = <7816>;

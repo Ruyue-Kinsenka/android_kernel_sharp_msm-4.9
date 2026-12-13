@@ -3815,6 +3815,11 @@ static int dsi_display_validate_mode_set(struct dsi_display *display,
 	 * 3. Phy should be disabled.
 	 */
 
+	if (mode && (mode->dsi_mode_flags &
+		     (DSI_MODE_FLAG_SEAMLESS | DSI_MODE_FLAG_DFPS |
+		      DSI_MODE_FLAG_VRR | DSI_MODE_FLAG_DYN_CLK)))
+		return 0;
+
 	for (i = 0; i < display->ctrl_count; i++) {
 		ctrl = &display->ctrl[i];
 		if ((ctrl->power_state > DSI_CTRL_POWER_VREG_ON) ||
@@ -4257,6 +4262,27 @@ static int dsi_display_dfps_update(struct dsi_display *display,
 	pr_debug("configuring seamless dynamic fps\n\n");
 	SDE_EVT32(SDE_EVTLOG_FUNC_ENTRY);
 
+	if (display->panel->panel_mode == DSI_OP_CMD_MODE) {
+#ifdef CONFIG_SHARP_DISPLAY
+		if (display->drm_dev && display->drm_dev->dev_private) {
+			struct msm_drm_private *priv = display->drm_dev->dev_private;
+			int fps = (int)timing->refresh_rate;
+
+			priv->fpslow_param = fps;
+			priv->fpslow_base = fps;
+			msm_set_fps_low_base(fps);
+			pr_info("[%s] CMD seamless VRR refresh_rate=%d\n",
+				display->name, fps);
+		}
+#endif
+		panel_mode = display->panel->cur_mode;
+		if (panel_mode) {
+			memcpy(panel_mode, dsi_mode, sizeof(*panel_mode));
+			panel_mode->dsi_mode_flags = 0;
+		}
+		goto error;
+	}
+
 	m_ctrl = &display->ctrl[display->clk_master_idx];
 	rc = dsi_ctrl_async_timing_update(m_ctrl->ctrl, timing);
 	if (rc) {
@@ -4491,6 +4517,8 @@ static int dsi_display_set_mode_sub(struct dsi_display *display,
 					display->name, rc);
 			goto error;
 		}
+		if (display->panel->panel_mode == DSI_OP_CMD_MODE)
+			return 0;
 	} else if (mode->dsi_mode_flags & DSI_MODE_FLAG_DYN_CLK) {
 		rc = dsi_display_dynamic_clk_switch(display, mode);
 		if (rc)
@@ -6371,6 +6399,21 @@ int dsi_display_set_mode(struct dsi_display *display,
 	}
 
 	memcpy(display->panel->cur_mode, &adj_mode, sizeof(adj_mode));
+	display->panel->cur_mode->dsi_mode_flags = 0;
+#ifdef CONFIG_SHARP_DISPLAY
+	if (display->panel->panel_mode == DSI_OP_CMD_MODE &&
+	    display->drm_dev && display->drm_dev->dev_private) {
+		struct msm_drm_private *priv = display->drm_dev->dev_private;
+		int fps = (int)adj_mode.timing.refresh_rate;
+
+		if (fps == DRM_BASE_FPS_30 || fps == DRM_BASE_FPS_60 ||
+		    fps == DRM_BASE_FPS_100 || fps == DRM_BASE_FPS_120) {
+			priv->fpslow_param = fps;
+			priv->fpslow_base = fps;
+			msm_set_fps_low_base(fps);
+		}
+	}
+#endif
 
 error:
 	mutex_unlock(&display->display_lock);

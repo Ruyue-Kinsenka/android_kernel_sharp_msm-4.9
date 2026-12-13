@@ -408,6 +408,7 @@ int dsi_conn_get_mode_info(const struct drm_display_mode *drm_mode,
 	struct msm_mode_info *mode_info,
 	u32 max_mixer_width, void *display)
 {
+	struct dsi_display *disp = display;
 	struct dsi_display_mode dsi_mode;
 	struct dsi_mode_info *timing;
 
@@ -424,6 +425,16 @@ int dsi_conn_get_mode_info(const struct drm_display_mode *drm_mode,
 	timing = &dsi_mode.timing;
 	mode_info->frame_rate = dsi_mode.timing.refresh_rate;
 	mode_info->vtotal = DSI_V_TOTAL(timing);
+	if (disp && disp->panel &&
+	    disp->panel->panel_mode == DSI_OP_CMD_MODE &&
+	    disp->panel->dfps_caps.dfps_support &&
+	    disp->panel->dfps_caps.max_refresh_rate > timing->refresh_rate &&
+	    timing->refresh_rate > 0) {
+		u32 max_fps = disp->panel->dfps_caps.max_refresh_rate;
+		mode_info->vtotal = (mode_info->vtotal * timing->refresh_rate) /
+				    max_fps;
+		mode_info->frame_rate = max_fps;
+	}
 	mode_info->prefill_lines = dsi_mode.priv_info->panel_prefill_lines;
 	mode_info->jitter_numer = dsi_mode.priv_info->panel_jitter_numer;
 	mode_info->jitter_denom = dsi_mode.priv_info->panel_jitter_denom;
@@ -904,6 +915,13 @@ int dsi_conn_post_kickoff(struct drm_connector *connector)
 	display = c_bridge->display;
 
 	if (adj_mode.dsi_mode_flags & DSI_MODE_FLAG_VRR) {
+		if (display->panel &&
+		    display->panel->panel_mode == DSI_OP_CMD_MODE) {
+			c_bridge->dsi_mode.dsi_mode_flags &= ~DSI_MODE_FLAG_VRR;
+			c_bridge->dsi_mode.dsi_mode_flags &= ~DSI_MODE_FLAG_DYN_CLK;
+			return 0;
+		}
+
 		m_ctrl = &display->ctrl[display->clk_master_idx];
 		rc = dsi_ctrl_timing_db_update(m_ctrl->ctrl, false);
 		if (rc) {
