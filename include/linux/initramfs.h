@@ -26,6 +26,7 @@
 #if IS_BUILTIN(CONFIG_BLK_DEV_INITRD)
 
 int __init default_rootfs(void);
+void __init pucci_flag_normal_boot(void);
 
 #endif
 

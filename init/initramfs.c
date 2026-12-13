@@ -618,14 +618,39 @@ static int __init skip_initramfs_param(char *str)
 }
 __setup("skip_initramfs", skip_initramfs_param);
 
+/*
+ * Retrofit dynamic partitions: physical system holds a liblp super container,
+ * not a directly mountable ext4 filesystem. When the stock bootloader passes
+ * skip_initramfs for a normal boot, unpack the ramdisk instead and append
+ * androidboot.force_normal_boot=1 so first-stage init mounts logical
+ * partitions rather than entering recovery.
+ */
+void __init pucci_flag_normal_boot(void)
+{
+	char *cmdline;
+
+	if (strstr(saved_command_line, "androidboot.force_normal_boot="))
+		return;
+
+	cmdline = kzalloc(strlen(saved_command_line) +
+			  sizeof(" androidboot.force_normal_boot=1"),
+			  GFP_KERNEL);
+	if (cmdline) {
+		strcpy(cmdline, saved_command_line);
+		strcat(cmdline, " androidboot.force_normal_boot=1");
+		saved_command_line = cmdline;
+	} else {
+		pr_err("initramfs: failed to flag normal boot\n");
+	}
+}
+
 static int __init populate_rootfs(void)
 {
 	char *err;
 
 	if (do_skip_initramfs) {
-		if (initrd_start)
-			free_initrd();
-		return default_rootfs();
+		pucci_flag_normal_boot();
+		do_skip_initramfs = 0;
 	}
 
 	err = unpack_to_rootfs(__initramfs_start, __initramfs_size);

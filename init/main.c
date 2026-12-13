@@ -23,6 +23,7 @@
 #include <linux/ioport.h>
 #include <linux/init.h>
 #include <linux/initrd.h>
+#include <linux/initramfs.h>
 #include <linux/bootmem.h>
 #include <linux/acpi.h>
 #include <linux/tty.h>
@@ -1067,9 +1068,19 @@ static noinline void __init kernel_init_freeable(void)
 		ramdisk_execute_command = "/init";
 
 	if (sys_access((const char __user *) ramdisk_execute_command, 0) != 0) {
+		/*
+		 * Retrofit dynamic partitions: bootloader asked for an rdinit
+		 * outside the ramdisk to mount root= directly. Route through
+		 * first-stage /init in normal boot mode instead.
+		 */
+#if IS_BUILTIN(CONFIG_BLK_DEV_INITRD)
+		pucci_flag_normal_boot();
+		ramdisk_execute_command = "/init";
+		wait_for_device_probe();
+#else
 		ramdisk_execute_command = NULL;
 		prepare_namespace();
-		pucci_milestone(6, 0xFFFF00FF);
+#endif
 	}
 
 	/*
