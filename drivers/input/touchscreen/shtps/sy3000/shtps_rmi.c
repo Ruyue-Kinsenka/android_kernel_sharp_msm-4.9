@@ -3193,6 +3193,14 @@ static void shtps_notify_double_tap_event(struct shtps_rmi_spi *ts)
 
 #if defined(SHTPS_SUPPORT_GESTURE_NOTIFY)
 	sysfs_notify(ts->lpwg.shtpsif_kobj, NULL, ts->lpwg.double_tap_notify_attr_name);
+	if (ts->input_key) {
+		pr_info("shtps: double tap wake event (%d,%d)\n",
+			ts->lpwg.double_tap_x, ts->lpwg.double_tap_y);
+		input_report_key(ts->input_key, KEY_WAKEUP, 1);
+		input_sync(ts->input_key);
+		input_report_key(ts->input_key, KEY_WAKEUP, 0);
+		input_sync(ts->input_key);
+	}
 #else
 	input_report_key(ts->input_key, KEY_DOUBLETAP, 1);
 	input_sync(ts->input_key);
@@ -5283,8 +5291,6 @@ static void shtps_deinit_inputdev(struct shtps_rmi_spi *ts)
 }
 
 #if defined(SHTPS_LPWG_MODE_ENABLE)
-#if defined(SHTPS_SUPPORT_GESTURE_NOTIFY)
-#else
 static int shtps_init_inputdev_key(struct shtps_rmi_spi *ts, struct device *ctrl_dev_p)
 {
 	SHTPS_LOG_FUNC_CALL();
@@ -5309,6 +5315,7 @@ static int shtps_init_inputdev_key(struct shtps_rmi_spi *ts, struct device *ctrl
 			__set_bit(KEY_SWEEPON, ts->input_key->keybit);
 		#endif /* SHTPS_LPWG_SWEEP_ON_ENABLE */
 		__set_bit(KEY_DOUBLETAP, ts->input_key->keybit);
+		__set_bit(KEY_WAKEUP, ts->input_key->keybit);
 	#endif /*  SHTPS_LPWG_MODE_ENABLE */
 	
 	__clear_bit(KEY_RESERVED, ts->input_key->keybit);
@@ -5328,7 +5335,6 @@ static void shtps_deinit_inputdev_key(struct shtps_rmi_spi *ts)
 		input_free_device(ts->input_key);
 	}
 }
-#endif /* SHTPS_SUPPORT_GESTURE_NOTIFY */
 #endif /* SHTPS_LPWG_MODE_ENABLE */
 
 #ifdef CONFIG_DRM_MSM
@@ -5630,14 +5636,11 @@ int shtps_rmi_core_probe(
 	}
 	
 	#if defined(SHTPS_LPWG_MODE_ENABLE)
-		#if defined(SHTPS_SUPPORT_GESTURE_NOTIFY)
-		#else
-			result = shtps_init_inputdev_key(ts, ctrl_dev_p);
-			if(result != 0){
-				SHTPS_LOG_DBG_PRINT("Failed init input key-device\n");
-				goto fail_init_inputdev_key;
-			}
-		#endif /* SHTPS_SUPPORT_GESTURE_NOTIFY */
+		result = shtps_init_inputdev_key(ts, ctrl_dev_p);
+		if(result != 0){
+			SHTPS_LOG_DBG_PRINT("Failed init input key-device\n");
+			goto fail_init_inputdev_key;
+		}
 	#endif /* defined(SHTPS_LPWG_MODE_ENABLE) */
 
 	/** init sysfs I/F */
@@ -5709,11 +5712,8 @@ fail_register_flip_notifier:
 	#endif /* defined(SHTPS_CPU_CLOCK_CONTROL_ENABLE) */
 
 #if defined(SHTPS_LPWG_MODE_ENABLE)
-#if defined(SHTPS_SUPPORT_GESTURE_NOTIFY)
-#else
 fail_init_inputdev_key:
 	input_free_device(ts->input);
-#endif /* SHTPS_SUPPORT_GESTURE_NOTIFY */
 #endif /* defined(SHTPS_LPWG_MODE_ENABLE) */
 
 fail_init_inputdev:
@@ -5759,10 +5759,7 @@ int shtps_rmi_core_remove(struct shtps_rmi_spi *ts, struct device *ctrl_dev_p)
 
 		shtps_deinit_inputdev(ts);
 		#if defined(SHTPS_LPWG_MODE_ENABLE)
-			#if defined(SHTPS_SUPPORT_GESTURE_NOTIFY)
-			#else
-				shtps_deinit_inputdev_key(ts);
-			#endif /* SHTPS_SUPPORT_GESTURE_NOTIFY */
+			shtps_deinit_inputdev_key(ts);
 		#endif /* SHTPS_LPWG_MODE_ENABLE */
 
 		#if defined(SHTPS_CPU_CLOCK_CONTROL_ENABLE)
