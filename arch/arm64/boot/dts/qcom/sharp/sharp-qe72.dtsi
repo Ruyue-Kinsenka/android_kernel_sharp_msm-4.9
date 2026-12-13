@@ -27,21 +27,7 @@
 /*******************************************/
 /* Add SHARP settings.                     */
 /*******************************************/
-&firmware {
-    android {
-        fstab {
-            kitting {
-                compatible = "android,kitting";
-                dev = "/dev/block/platform/soc/1d84000.ufshc/by-name/kitting";
-                type = "ext4";
-                mnt_flags = "nosuid,nodev,noatime,barrier=1,noinit_itable";
-                fsmgr_flags = "check,notrim,nofail";
-                status = "ok";
-            };
-
-        };
-    };
-};
+/* Dynamic partitions (retrofit): first-stage mounts come from ramdisk fstab.qcom, not DT fstab. */
 
 /*----------------------------------------*/
 /* Qualcomm settings.                     */
